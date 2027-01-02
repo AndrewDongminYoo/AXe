@@ -9,17 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `axe type --paste` works with `--agent`, and with `--focus` taps the field first: `axe type '안녕하세요 👋' --paste --agent --focus --udid <UDID> --snapshot-id <ID> --ref <REF>`. AXe checks that the chosen field has focus, succeeds only when that field changed, and returns the new screen as a capture ([#115](https://github.com/cameroncooke/AXe/issues/115)). See [Agent mode](README.md#agent-mode).
+- `axe type --paste` works with `--agent`, and with `--focus` taps the field first: `axe type '안녕하세요 👋' --paste --agent --focus --udid <UDID> --snapshot-id <ID> --ref <REF>`. AXe checks that the chosen field has focus, succeeds only when that field changed, and returns the new screen as a capture ([#122](https://github.com/cameroncooke/AXe/pull/122) by [@AndrewDongminYoo](https://github.com/AndrewDongminYoo)). See [Agent mode](README.md#agent-mode).
 
 ### Changed
 
-- One `axe type --paste` runs at a time. Simulators share the Mac's clipboard, so two at once could paste each other's text; the second now waits for the first.
+- One `axe type --paste` runs at a time. Simulators share the Mac's clipboard, so two at once could paste each other's text; the second now waits for the first ([#122](https://github.com/cameroncooke/AXe/pull/122) by [@AndrewDongminYoo](https://github.com/AndrewDongminYoo)).
 
 ### Fixed
 
-- `axe type --paste` no longer takes an app's own "Paste" button for the edit menu's when the button moves.
-- When iOS asks for permission after `axe type --paste` tapped Paste, the message no longer says to run the command again, which could paste the text twice.
-- `--output` is accepted right after `axe type --paste`.
+- `axe type --paste` no longer takes an app's own "Paste" button for the edit menu's when the button moves ([#122](https://github.com/cameroncooke/AXe/pull/122) by [@AndrewDongminYoo](https://github.com/AndrewDongminYoo)).
+- When iOS asks for permission after `axe type --paste` tapped Paste, the message no longer says to run the command again, which could paste the text twice ([#122](https://github.com/cameroncooke/AXe/pull/122) by [@AndrewDongminYoo](https://github.com/AndrewDongminYoo)).
+- `--output` is accepted right after `axe type --paste` ([#122](https://github.com/cameroncooke/AXe/pull/122) by [@AndrewDongminYoo](https://github.com/AndrewDongminYoo)).
 
 ## [v2.5.0] - 2027-01-02
 
