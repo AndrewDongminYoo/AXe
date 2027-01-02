@@ -27,7 +27,8 @@ printf '%s' 'AXe sample' | axe clipboard copy --stdin --udid <UUID>
 ## Inserting into an app
 
 - Focus and inspect the field, then use separate current UI actions. Take a fresh capture after clipboard changes.
-- To copy and insert in one command: `axe type '안녕하세요' --paste --udid <UUID>`, with the field already focused. It opens the edit menu, taps Paste and checks that a text field changed (about 3 s). No agent, layout, selected-screen or batch form.
+- To copy and insert in one command: `axe type '안녕하세요' --paste --udid <UUID>`, with the field already focused. It opens the edit menu, taps Paste and checks that a text field changed (about 3 s). No layout, selected-screen or batch form.
+- In agent mode: `axe type '안녕하세요' --paste --agent --udid <UUID> --snapshot-id <UUID> --ref <FIELD_REF>`, with `--focus` when the field is not focused yet. See [agent-reference.md](agent-reference.md#paste-text-the-keyboard-cannot-type).
 - `pastePermissionRequired`: iOS's paste permission sheet is on screen. AXe does not answer it.
 - Do not use Cmd+V as a fallback: iOS 26.5 asks for permission and iOS 27.3 pastes nothing. If you tap the edit menu's Paste yourself, wait a second after the menu opens, or iOS treats it the same way.
 - Verify destination text and app callbacks separately.

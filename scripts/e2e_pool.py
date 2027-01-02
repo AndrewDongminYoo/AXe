@@ -1065,6 +1065,33 @@ def pasting(t):
     return 'pasted twice, the second after the first'
 
 
+@check('type --paste --agent inserts text into a focused field, and focuses one first', 'type', SIMULATORS, 'depth', tier=E2E)
+def agent_pasting(t):
+    def paste(text, field, *options):
+        data, code, reply = t.json('describe-ui', '--agent')
+        expect(code is None, f'describe-ui --agent: {json.dumps(reply)[:240]}')
+        capture = data['capture']
+        ref = next((row.split('|')[0] for row in capture['rows'] if '|text-field|' in row), None)
+        expect(ref, f'no text field row: {capture["rows"][:12]}')
+        data, code, reply = t.json('type', text, '--paste', '--agent', '--snapshot-id', capture['snapshotID'],
+                                   '--ref', ref, *options, timeout=90)
+        expect(code is None and text in json.dumps(data, ensure_ascii=False),
+               f'{field}: {json.dumps(reply, ensure_ascii=False)[:300]}')
+
+    # Simulators share the Mac's pasteboard, so the targets take turns.
+    t.launch('text-input', 'text-input-field')
+    t.wait_for('the text field to take focus', lambda tree: element(tree, 'typing-active-indicator'))
+    with PASTEBOARD:
+        paste('안녕하세요 👋', 'text-input-field')
+    pasted = value(t.tree(), 'text-input-field')
+    expect(pasted == '안녕하세요 👋', f'the focused field holds {pasted!r}')
+    t.launch()
+    with PASTEBOARD:
+        paste('日本語', 'feature.text', '--focus')
+    pasted = value(t.tree(), 'feature.text')
+    expect(pasted == '日本語', f'the field focused first holds {pasted!r}')
+
+
 @check('draw closes a triangle within 2 points', 'draw', SIMULATORS, 'depth', tier=E2E)
 def triangle(t):
     frame = element(t.launch('drawing', 'drawing.canvas'), 'drawing.canvas')['frame']

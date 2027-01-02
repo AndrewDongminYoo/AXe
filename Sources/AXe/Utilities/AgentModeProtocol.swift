@@ -42,6 +42,9 @@ struct AgentModeRequest: Codable, Sendable {
     var textQuery: AgentModeTextQuery? = nil
     /// A capture that also reads hosted web pages and lists their controls as `w` refs.
     var includeWebContent: Bool? = nil
+    /// `type --paste`: the field gets what the simulator's clipboard holds, from its edit menu,
+    /// instead of `text`. The command has put the text there; it never crosses to the helper.
+    var paste: Bool? = nil
 
     /// A `w` ref names a hosted web control; only taps, typing and keys act on one.
     var namesWebControl: Bool { ref.map(AgentWebControls.isReference) == true }
@@ -50,6 +53,20 @@ struct AgentModeRequest: Codable, Sendable {
         _ = try AgentModePIDPolicy.expectedPID(assertion: expectedPID, snapshot: nil)
         if let includeWebContent, kind != .describe || !includeWebContent {
             throw AgentModeFailure("invalidWebContent", "--web applies to describe-ui --agent only.")
+        }
+        if let paste {
+            guard paste, kind == .typeText || kind == .focusAndType, snapshotID != nil, let ref,
+                  ref.first == "e", ref.utf8.count <= 32, let number = Int(ref.dropFirst()), number > 0,
+                  text == nil, layout == nil, keyEvents == nil, focusCheckInterval == nil, fieldMayMove == nil,
+                  point == nil, selectorKind == nil,
+                  selectorValue == nil, tapSelector == nil, elementType == nil, direction == nil,
+                  sinceScreenHash == nil, destination == nil, steps == nil, tapStyle == nil,
+                  doubleTapTiming == nil, sliderEndpoint == nil, sliderPercentage == nil, pinch == nil,
+                  readReference == nil, textQuery == nil, rowOffset == 0, rowLimit == 64,
+                  duration == 1, preDelay == 0, postDelay == 0, distance == 1 else {
+                throw AgentModeFailure("invalidPaste", "An agent paste requires one snapshot and a text field's eN reference, without text, other targets, actions or timing options.")
+            }
+            return
         }
         if kind == .focusAndType {
             guard snapshotID != nil, ref != nil, let text,

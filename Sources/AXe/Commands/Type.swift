@@ -7,9 +7,9 @@ struct Type: PhysicalDeviceCommand {
     static let configuration = CommandConfiguration(
         abstract: "Type text on the simulator's keyboard layout.",
         discussion: """
-        Pass the text as an argument, with --stdin or with --file. AXe sends key presses to the focused field, choosing the keys from the simulator's own hardware keyboard layout, so German, French and other keyboards type what you pass. A character the layout has no key for, such as 日 on German, fails before anything is typed. An app keeps the layout it was launched with: after changing the simulator's keyboards, relaunch the app or name the layout with --layout. --layout us sends US key positions whatever the simulator is set to. On a physical device, which does not report the keyboard in use, --layout auto is unavailable: name the layout, or AXe sends US key positions. Without --agent, type returns once the keys are sent and reads nothing back: iOS takes about 6 ms a character, so text of a few hundred characters can still be arriving when it returns. With --agent, AXe checks that the --ref field still has focus before the first key and as typing goes on, then returns the new screen as JSON; it is slower (about 2 s for a few words, 4.5 s for 256 characters) and takes at most 256 UTF-8 bytes, as physical devices and selected input do. With --agent, --focus taps the --ref field before typing.
+        Pass the text as an argument, with --stdin or with --file. AXe sends key presses to the focused field, choosing the keys from the simulator's own hardware keyboard layout, so German, French and other keyboards type what you pass. A character the layout has no key for, such as 日 on German, fails before anything is typed. An app keeps the layout it was launched with: after changing the simulator's keyboards, relaunch the app or name the layout with --layout. --layout us sends US key positions whatever the simulator is set to. On a physical device, which does not report the keyboard in use, --layout auto is unavailable: name the layout, or AXe sends US key positions. Without --agent, type returns once the keys are sent and reads nothing back: iOS takes about 6 ms a character, so text of a few hundred characters can still be arriving when it returns. With --agent, AXe checks that the --ref field still has focus before the first key and as typing goes on, then returns the new screen as JSON; it is slower (about 2 s for a few words, 4.5 s for 256 characters) and takes at most 256 UTF-8 bytes without --paste, as physical devices and selected input do. With --agent, --focus taps the --ref field before typing.
 
-        For text no keyboard layout can type, such as Korean or emoji, pass --paste on a simulator. AXe puts the text on the simulator's clipboard, which replaces what was there and can be shared with the Mac, opens the field's edit menu, taps Paste and checks that a text field changed. iOS does not ask for permission to paste that way. If it ever does, AXe stops with pastePermissionRequired and answers nothing.
+        For text no keyboard layout can type, such as Korean or emoji, pass --paste on a simulator. AXe puts the text on the simulator's clipboard, which replaces what was there and can be shared with the Mac, opens the field's edit menu, taps Paste and checks that a text field changed. One paste runs at a time. iOS does not ask for permission to paste that way. If it ever does, AXe stops with pastePermissionRequired and answers nothing. With --agent, AXe checks that the --ref field has focus before it opens the menu and before it taps Paste, succeeds only when that field changed, and returns the new screen as JSON; --focus taps the field first.
 
         Examples:
           axe type 'Hello, world!' --udid <UDID>
@@ -38,7 +38,7 @@ struct Type: PhysicalDeviceCommand {
     @Flag(name: .customLong("focus"), help: "Agent only: tap the --ref TextField and wait for focus before typing.")
     var focusBeforeTyping = false
 
-    @Flag(name: .customLong("paste"), help: "Simulators: paste the text into the focused field instead of typing it, for text no keyboard layout can type. Replaces the clipboard. Takes 1 to 65536 bytes, and no agent, layout or screen options.")
+    @Flag(name: .customLong("paste"), help: "Simulators: paste the text into the focused field instead of typing it, for text no keyboard layout can type. Replaces the clipboard. Takes 1 to 65536 bytes, and no layout or screen options.")
     var paste = false
 
     @OptionGroup var selectedInput: SelectedInputOptions
@@ -55,8 +55,17 @@ struct Type: PhysicalDeviceCommand {
     func validate() throws {
         try agentMode.validate()
         if paste {
-            guard !agentMode.enabled, !focusBeforeTyping, layout == nil, selectedInput.mode == .legacy else {
-                throw ValidationError("--paste cannot be combined with --agent, --focus, --layout or --input-mode selected.")
+            guard layout == nil, selectedInput.mode == .legacy else {
+                throw ValidationError("--paste cannot be combined with --layout or --input-mode selected.")
+            }
+            if agentMode.enabled {
+                guard let ref = agentMode.elementRef, agentMode.snapshotID != nil,
+                      selectedKeyboard.focusID == nil, selectedKeyboard.focusCheckInterval == nil else {
+                    throw ValidationError("Agent --paste requires --snapshot-id and --ref, without --focus-id or --focus-check-interval.")
+                }
+                guard !AgentWebControls.isReference(ref) else {
+                    throw ValidationError("Agent --paste takes a field of the app (eN), not a web control (wN).")
+                }
             }
         }
         if let layout, layout.isEmpty || layout.utf8.count > 64 {
@@ -106,6 +115,13 @@ struct Type: PhysicalDeviceCommand {
         return try AgentModeCommandAdapter.request(request, input: selectedInput)
     }
 
+    /// The paste itself carries no text: `PasteText.stage` has put it on the clipboard.
+    func agentPasteRequest() throws -> SelectedHIDRequest {
+        try AgentModeCommandAdapter.request(AgentModeRequest(kind: focusBeforeTyping ? .focusAndType : .typeText,
+            expectedPID: selectedKeyboard.expectedPID, snapshotID: agentMode.snapshotID, ref: agentMode.elementRef,
+            paste: true), input: selectedInput)
+    }
+
     func selectedRequest(standardInput: FileHandle = .standardInput) throws -> SelectedHIDRequest {
         try requireNoPasteInBatch()
         let input: String
@@ -121,13 +137,15 @@ struct Type: PhysicalDeviceCommand {
         return try selectedKeyboard.request(input: selectedInput, event: SelectedKeyboardRequest.textEvent(input, layout: typingLayout()))
     }
 
+    private static let pasteOnSimulators = "--paste is available on simulators only."
+
     /// A batch sends one planned run of input; a paste reads the screen between its steps.
     func requireNoPasteInBatch() throws {
         guard !paste else { throw ValidationError("--paste is not available in batch steps. Run axe type --paste on its own.") }
     }
 
     func validateOnDevice(inBatch: Bool) throws {
-        if paste { throw AutomationTarget.unsupportedOnDevice("--paste is available on simulators only.") }
+        if paste { throw AutomationTarget.unsupportedOnDevice(Self.pasteOnSimulators) }
         try selectedInput.refuseOnDevice(agent: agentMode.enabled,
             "Physical typing sends keys to the current focus without agent or selected display options.")
         // Literal text is checked here; text from standard input or a file is read only once, in `runOnDevice`.
@@ -161,7 +179,31 @@ struct Type: PhysicalDeviceCommand {
         .composite(try layout.events(for: text))
     }
 
+    /// Exact bytes, and never logged: `readInput` drops a last newline and logs the text.
+    func pasteText() throws -> String {
+        try AgentModeCommandAdapter.readText(text, useStdin: useStdin, inputFile: inputFile,
+            limit: SimulatorClipboard.maximumBytes)
+    }
+
+    /// Everything that can be refused without the simulator is, before the clipboard changes.
+    private func runAgentPaste() async throws {
+        try AutomationTarget.refuseOnDevice(simulatorUDID, Self.pasteOnSimulators)
+        let request = try agentPasteRequest()
+        let text = try pasteText()
+        let logger = AxeLogger()
+        try await setup(logger: logger)
+        try await performGlobalSetup(logger: logger)
+        try await PasteText.exclusively {
+            try await PasteText.stage(text, simulatorUDID: simulatorUDID, logger: logger)
+            try await AgentModeCommandAdapter.send(request, simulatorUDID: simulatorUDID)
+        }
+    }
+
     func run() async throws {
+        if agentMode.enabled, paste {
+            try await runAgentPaste()
+            return
+        }
         if agentMode.enabled {
             // Agent mode is the same command on a simulator and on a physical device.
             try await AgentModeCommandAdapter.send(agentRequest(), simulatorUDID: simulatorUDID)
@@ -177,8 +219,10 @@ struct Type: PhysicalDeviceCommand {
         if paste {
             try await setup(logger: logger)
             try await performGlobalSetup(logger: logger)
-            try await PasteText.paste(readInput(logger: logger), simulatorUDID: simulatorUDID, logger: logger,
-                                      verbose: selectedOutput.verbose)
+            let text = try readInput(logger: logger)
+            try await PasteText.exclusively {
+                try await PasteText.paste(text, simulatorUDID: simulatorUDID, logger: logger, verbose: selectedOutput.verbose)
+            }
             return
         }
         // Read the simulator's keyboard layout while the input session is set up, so that

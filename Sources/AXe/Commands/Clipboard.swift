@@ -58,7 +58,7 @@ struct ClipboardCopyOutput: Encodable, Sendable {
 /// One standalone public-tool operation. Clipboard bytes and child streams never enter logs or files.
 @MainActor
 enum SimulatorClipboard {
-    private static let maximumBytes = 65_536
+    nonisolated static let maximumBytes = 65_536
     private static let childTimeout: TimeInterval = 30
 
     private struct DeviceList: Decodable {

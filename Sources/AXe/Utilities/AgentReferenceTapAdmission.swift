@@ -13,6 +13,32 @@ protocol AgentOwnedTapAdmission: Sendable {
                                nativeTarget: FBSimulatorAXNode) throws -> AgentModeAdmission
 }
 
+/// The field that holds the keyboard's focus, and the native object it was, when the tree told.
+struct AgentFocusedField: Sendable {
+    let target: SelectedNativeTarget
+    let object: FBSimulatorAXNativeIdentity?
+
+    /// The field on a later screen. Once its object is known it is found by that, also when another
+    /// field has come to share its ID, and a tree that does not name the object is no evidence of it.
+    func find(in snapshot: AgentModeSnapshot) -> FBSimulatorAXNode? {
+        if let object {
+            let same = snapshot.nodes.filter { $0.nativeIdentity == object }
+            if same.count == 1 { return same[0] }
+        }
+        guard let node = try? snapshot.match(target: target), object == nil || node.nativeIdentity == object else { return nil }
+        return node
+    }
+}
+
+/// What a step of `type --paste` also needs of the focus on the tree that admits its tap. The
+/// fingerprint does not hold focus, so a tap is not refused when focus alone has changed.
+enum AgentTapFocus: Sendable {
+    /// As on the published table, so that a field focused after the tap was focused by it.
+    case unchanged
+    /// On this field: the edit menu's Paste acts on whichever field has focus.
+    case on(AgentFocusedField)
+}
+
 /// One `tap --agent --snapshot-id --ref`. The owned tree must have the published table's
 /// exact native fingerprint, the same as the former pre-description had to; the target
 /// and its execution authority are resolved on that owned tree before input.
@@ -28,8 +54,10 @@ struct AgentReferenceTapAdmission: AgentOwnedTapAdmission {
     private let tapStyle: SelectedTapStyle?
     private let preDelay: Double
     private let postDelay: Double
+    private let focus: AgentTapFocus?
 
-    init(published: AgentModeSnapshot, context: SelectedHIDContext, pid: Int32, mode: AgentModeRequest) throws {
+    init(published: AgentModeSnapshot, context: SelectedHIDContext, pid: Int32, mode: AgentModeRequest,
+         focus: AgentTapFocus? = nil) throws {
         try mode.validate()
         guard mode.kind == .tap, let ref = mode.ref, mode.point == nil, mode.selectorKind == nil,
               mode.tapSelector == nil, pid > 0 else {
@@ -48,9 +76,13 @@ struct AgentReferenceTapAdmission: AgentOwnedTapAdmission {
         tapStyle = mode.tapStyle
         preDelay = mode.preDelay
         postDelay = mode.postDelay
+        self.focus = focus
     }
 
-    var requiresNativeIdentity: Bool { execution.nativeIdentity != nil }
+    var requiresNativeIdentity: Bool {
+        if case let .on(field)? = focus, field.object != nil { return true }
+        return execution.nativeIdentity != nil
+    }
 
     func request(requestID: UUID) throws -> SelectedHIDRequest {
         guard let uuid = UUID(uuidString: context.screenUUID) else {
@@ -79,6 +111,17 @@ struct AgentReferenceTapAdmission: AgentOwnedTapAdmission {
         let fresh = try AgentModeSnapshot(roots: roots, nativeIdentityMetadata: nativeIdentityMetadata, context: context)
         guard fresh.visibleFingerprint == published.visibleFingerprint else {
             throw AgentModeFailure.screenChanged
+        }
+        switch focus {
+        case nil: break
+        case .unchanged?:
+            guard fresh.nodes.map({ $0.focused == true }) == published.nodes.map({ $0.focused == true }) else {
+                throw AgentModeFailure.screenChanged
+            }
+        case let .on(field)?:
+            guard field.find(in: fresh)?.focused == true else {
+                throw AgentModeFailure("targetChanged", "The field lost the keyboard's focus, so nothing was sent. \(AgentModeFailure.actFromCapture)")
+            }
         }
         try published.validateProtectedReference(ref, in: fresh)
         let current = try fresh.match(target: reference)

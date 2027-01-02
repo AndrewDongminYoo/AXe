@@ -13,6 +13,7 @@
 - [Drag a control](#drag-a-control)
 - [Press and hold a control](#press-and-hold-a-control)
 - [Focus a field and type in one command](#focus-a-field-and-type-in-one-command)
+- [Paste text the keyboard cannot type](#paste-text-the-keyboard-cannot-type)
 - [Keys on a focused field](#keys-on-a-focused-field)
 - [Move a slider to its minimum or maximum](#move-a-slider-to-its-minimum-or-maximum)
 - [Double-tap a control](#double-tap-a-control)
@@ -136,6 +137,10 @@ Branch on `error.code`. A refusal that sent no input (`enqueuedEventCount` 0, no
 | `unsupportedReference`, `targetMissing`, `targetAmbiguous` | The ref or selector names no single current control offering the action. | Choose again from the capture. |
 | `fieldNotTypeable` | The ref given to `type` is not a text field, or AXe cannot tell the field from another one. Nothing was sent. In a batch the message names the step and no step ran. | Choose a text-field row from the capture. |
 | `fieldNotFocused` | `type --focus` sent its tap, but the field did not take focus, so no key was sent. Some fields take focus only where their text is (a Reminders note that already has text). | Tap that point with `-x` and `-y`, then type once the row advertises `typeText`. |
+| `pastePermissionRequired` | `type --paste`: iOS's paste permission sheet is on screen. AXe does not answer it. | The answer is the user's. The message says whether Paste had been tapped: if so, allowing the sheet can finish that paste, so read the field before pasting again. |
+| `actionOutcomeUnknown` | `type --paste`: with an `action` receipt, AXe tapped Paste but could not see the chosen field change. Without one, filling the clipboard could not be confirmed and nothing was tapped. | With a receipt, check the field before pasting again. Without one, run the command again. |
+| `elementNotFound`, `ambiguousElement` | `type --paste`: no edit menu with Paste opened, it closed again, or AXe could not tell its Paste from another button. Nothing was pasted. | Follow the message. The text is on the clipboard. |
+| `pasteStopped` | `type --paste` stopped before it finished. The message says whether Paste had been tapped. | If it was, check the field before pasting again. |
 | `focusTypeNotStarted`, `batchNotStarted` | AXe could not prepare the command. Nothing was sent, and there are no receipts to read. | Act again from the capture in the reply, or run `describe-ui --agent`. |
 | `snapshotMissing`, `snapshotExpired` | The snapshot ID is no longer current. | Use your latest capture, or run `describe-ui --agent`. |
 | `inputIncomplete` | Input started but did not finish. | Do not repeat it. Read the screen and check `enqueuedEventCount`. |
@@ -166,6 +171,7 @@ Gesture and path guards have their own typed codes (for example `swipeHitChanged
 4. Type and scroll:
    - Already focused field: `type <TEXT>` with its current `typeText` ref.
    - Current tap-capable text field: `type <TEXT> --agent --focus --snapshot-id <UUID> --ref <REF>` focuses and types in one command. Inspect both phase receipts and use the replacement capture.
+   - Text the keyboard has no keys for (Korean, Japanese, emoji): add `--paste`. See [Paste text the keyboard cannot type](#paste-text-the-keyboard-cannot-type).
    - Typing does not clear existing text. The keys come from the simulator's keyboard layout (`type --layout`, `auto` by default); the 256-byte bound and per-key focus checks apply.
    - Scroll area: `swipe --agent --udid <UDID> --snapshot-id <UUID> --ref <REF> --direction up --distance 0.5`. Direction is finger movement. Agent swipes (ref or coordinates) slow to rest before lift-off, so the content moves about that distance without a fling; the reply carries the settled screen. `--distance` is the fraction of the area's width or height the finger crosses (default 1). The stroke keeps 15% clear of each edge, so on most areas 0.7 and above are the same stroke, the longest there is. Turning a page (the Home screen, a paged carousel) needs more than half the width: leave `--distance` out there.
 5. After input, use the replacement capture or read again.
@@ -472,6 +478,22 @@ Some apps put another field in place of the one tapped: Safari's address field o
 - Advanced, not for normal use: `--focus-check-interval <1...256>` sets how many keys pass between focus reads (default 16). Lower it only when text went to another field partway through; `1` reads before every key and makes long text several times slower.
 - One broker reservation spans the command; native input leases are per phase.
 - Reply: the batch receipt shape with two phases, tap then type. Check both and the replacement capture. If typing failed after focus, the focus tap is still an input effect. A failed final observation keeps completed receipts and requires a refresh. Never resubmit either phase. Key cleanup and quarantine apply as usual.
+
+## Paste text the keyboard cannot type
+
+```bash
+axe type '안녕하세요 👋' --paste --agent --focus --udid <UDID> --snapshot-id <UUID> --ref <REF>
+```
+
+- Simulators in the default device set only. Takes 1...65536 UTF-8 bytes, kept exactly, and replaces the clipboard, which simulators share with the Mac.
+- The clipboard is filled before the ref is checked, so a paste refused for its ref or field has replaced it too. The reply then says that the text is on the clipboard.
+- AXe runs one `type --paste` at a time for each user of this Mac; a second one waits up to 60 s, then fails with `busy`. A snapshot also lasts 60 s, so a paste that waited long can fail with `snapshotExpired`. Nothing else is held back: `clipboard copy`, or a copy on the Mac, made before Paste is tapped is what gets pasted.
+- Without `--focus` the field must already be focused and offer `typeText`. Needs a native field ref (`eN`): no `--focus-id`, `--focus-check-interval`, `--layout`, `w` refs or batch form.
+- Steps: the focus tap if asked for, then a wait for focus; the Menu key on the focused field, once the screen has stopped moving; a guarded tap on the edit menu's Paste once the menu has been on screen for a second, and only while the field still has focus. One broker reservation spans them.
+- Success means that the chosen field's value changed. AXe cannot see a paste that leaves the value as it was (the same text over a selection, a secure field of the same length) or one after which the field leaves the screen, and reports `actionOutcomeUnknown`.
+- Inserts at the caret or over the selection; does not clear the field.
+- An edit menu that was open before the command is not used, because AXe cannot tell it from a Paste button of the app. Tap its Paste row yourself: the text is on the clipboard.
+- Reply: one `action` receipt that counts the events of every step, also when a step was refused after an earlier one had sent input, and the replacement capture. With no input sent, the refusal is the one any agent action gives, with no receipt or with zero events.
 
 ## Web pages
 

@@ -57,16 +57,16 @@ struct SelectedKeyboardOptions: ParsableArguments {
     }
 
     /// Preserve all input bytes. Cap memory before conversion; never trim or truncate input.
-    static func readText(from handle: FileHandle) throws -> String {
+    static func readText(from handle: FileHandle, limit: Int = SelectedKeyboardRequest.maximumTextBytes) throws -> String {
         var data = Data()
-        while data.count <= SelectedKeyboardRequest.maximumTextBytes {
-            let remaining = SelectedKeyboardRequest.maximumTextBytes + 1 - data.count
+        while data.count <= limit {
+            let remaining = limit + 1 - data.count
             guard let chunk = try handle.read(upToCount: remaining), !chunk.isEmpty else { break }
             data.append(chunk)
         }
-        guard data.count <= SelectedKeyboardRequest.maximumTextBytes,
+        guard data.count <= limit,
               let text = String(data: data, encoding: .utf8) else {
-            throw ValidationError("Selected text must be valid UTF-8 and at most 256 bytes.")
+            throw ValidationError("Selected text must be valid UTF-8 and at most \(limit) bytes.")
         }
         return text
     }

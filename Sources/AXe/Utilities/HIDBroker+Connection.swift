@@ -195,6 +195,19 @@ extension HIDBroker {
         try acquirePrivateLock(path: lifetimeLockPath(endpoint), operation: "lifetime lock", nonblocking: true)
     }
 
+    /// The lock of `type --paste`, or nil while another command holds it. Closing it releases it.
+    static func tryPasteLock() throws -> Int32? {
+        // The user's own temporary folder whatever TMPDIR says, so every command meets the same lock.
+        var folder = [CChar](repeating: 0, count: Int(PATH_MAX))
+        let found = confstr(_CS_DARWIN_USER_TEMP_DIR, &folder, folder.count) > 0
+        let path = (found ? String(cString: folder) : "/tmp/") + "axe-paste-\(getuid()).lock"
+        do {
+            return try acquirePrivateLock(path: path, operation: "paste lock", nonblocking: true)
+        } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == Int(EWOULDBLOCK) {
+            return nil
+        }
+    }
+
     static func isBrokerProcessAlive(endpoint: String) throws -> Bool {
         let descriptor: Int32
         do {

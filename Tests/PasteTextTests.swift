@@ -47,6 +47,28 @@ struct PasteTextTests {
         #expect(try screen(button(label)).menuPaste(labels, notIn: screen()) == nil)
     }
 
+    @Test("In an agent's read a moved button is known by its native object, and hidden and keyboard-bar buttons do not count")
+    func agentRead() throws {
+        func button(_ object: UInt64, y: Double, id: String? = nil, hidden: Bool = false) -> AXNodeFixture {
+            AXNodeFixture(type: "Button", identifier: id, label: "Paste", frame: .init(x: 20, y: y, width: 90, height: 40),
+                pid: 9, enabled: true, hidden: hidden, nativeObjectID: object)
+        }
+        func screen(_ children: AXNodeFixture...) throws -> PasteScreen {
+            let root = AXNodeFixture(type: "Application", label: "App", frame: .init(x: 0, y: 0, width: 390, height: 844),
+                pid: 9, enabled: true, hidden: false, nativeObjectID: 1, children: children)
+            return PasteScreen(snapshot: try AgentModeSnapshot(roots: AXNodeFixture.decode([root]),
+                nativeIdentityMetadata: .init(complete: true), context: .fixture(width: 390, height: 844)))
+        }
+        let own = button(2, y: 600), moved = button(2, y: 400), menu = button(3, y: 200)
+        #expect(try screen(moved).menuPaste(labels, notIn: screen(own)) == nil)
+        #expect(try screen(moved, menu).menuPaste(labels, notIn: screen(own))?.index == 2)
+        #expect(try screen(menu).menuPaste(labels, notIn: screen())?.index == 1)
+        // The same number of buttons as before is not a menu, whatever object and place the one has.
+        #expect(try screen(menu).menuPaste(labels, notIn: screen(own)) == nil)
+        #expect(try screen(button(4, y: 800, id: "assistantPaste:forEvent:")).menuPaste(labels, notIn: screen()) == nil)
+        #expect(try screen(button(5, y: 300, hidden: true)).menuPaste(labels, notIn: screen()) == nil)
+    }
+
     @Test("Two new Paste buttons are refused")
     func twoButtons() throws {
         #expect(throws: CLIError.self) {
@@ -83,10 +105,9 @@ struct PasteTextTests {
         #expect(read.permissionSheets == [.init(allow: "허용", deny: "안 함")])
     }
 
-    @Test("--paste refuses agent, layout and selected-screen options", arguments: [
+    @Test("--paste refuses layout and selected-screen options", arguments: [
         ["--layout", "us"],
         ["--input-mode", "selected"],
-        ["--agent", "--snapshot-id", "4A4D3F14-5E8B-4C5B-9D1E-4F2A5B6C7D8E", "--ref", "e1"],
     ])
     func refusedOptions(options: [String]) {
         #expect {

@@ -41,7 +41,7 @@ axe list-simulators
 - No `--udid`. Lists available simulators with UDID and boot state.
 - Simulators outside the default device set (made with `xcrun simctl --set <path>`): add `--device-set <path>` to `list-simulators` and to every simulator command, or export `AXE_DEVICE_SET_PATH=<path>` once. It replaces the default set for that command. Not on batch steps or serve lines: give it to `batch` or `serve` itself.
 - `axe remote` and `axe remote mirror` take `--device-set` too: the app is then offered that set's simulators only.
-- `settings` and `clipboard copy` work in the default set only: with `AXE_DEVICE_SET_PATH` set they fail with `unsupportedInDeviceSet`. Use `xcrun simctl --set <path> ui|status_bar|pbcopy` there.
+- `settings`, `clipboard copy` and `type --paste` work in the default set only: with `AXE_DEVICE_SET_PATH` set they fail with `unsupportedInDeviceSet`. Use `xcrun simctl --set <path> ui|status_bar|pbcopy` there.
 - Pass a real UDID elsewhere; an empty value never selects a device.
 
 ## Screens
@@ -126,7 +126,7 @@ printf '%s' 'AXe sample' | axe clipboard copy --stdin --udid <UDID>
 
 - Stages 1...65536 valid UTF-8 bytes, with exact private CoreDevice readback. JSON: hash/length, `verified: true`, `inserted: false`; it never inserts text.
 - Replaces a shared clipboard. No agent/selected/batch options, restore or retry.
-- To insert text no keyboard layout can type: focus the field, then `axe type '안녕하세요' --paste --udid <UDID>`.
+- To insert text no keyboard layout can type: focus the field, then `axe type '안녕하세요' --paste --udid <UDID>`. With `--agent --snapshot-id <SNAPSHOT_ID> --ref <FIELD_REF>` it returns the new screen, and `--focus` taps the field first.
 - Preserve failures. Get fresh UI refs and verify app insertion separately. [clipboard-reference.md](clipboard-reference.md).
 
 ## Gestures and drawing

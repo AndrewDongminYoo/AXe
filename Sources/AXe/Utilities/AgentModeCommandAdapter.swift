@@ -87,14 +87,15 @@ enum AgentModeCommandAdapter {
     }
 
     static func readText(_ literal: String?, useStdin: Bool, inputFile: String?,
-                         standardInput: FileHandle = .standardInput) throws -> String {
+                         standardInput: FileHandle = .standardInput,
+                         limit: Int = SelectedKeyboardRequest.maximumTextBytes) throws -> String {
         switch (literal, useStdin, inputFile) {
         case (let literal?, false, nil): return literal
-        case (nil, true, nil): return try SelectedKeyboardOptions.readText(from: standardInput)
+        case (nil, true, nil): return try SelectedKeyboardOptions.readText(from: standardInput, limit: limit)
         case (nil, false, let file?):
             let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: file))
             defer { try? handle.close() }
-            return try SelectedKeyboardOptions.readText(from: handle)
+            return try SelectedKeyboardOptions.readText(from: handle, limit: limit)
         default: throw ValidationError("Select one text input source.")
         }
     }

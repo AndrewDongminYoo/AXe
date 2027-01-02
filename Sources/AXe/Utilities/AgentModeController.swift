@@ -28,7 +28,7 @@ final class AgentModeController {
     private let discoverDisplay: DisplayDiscovery
     var record: Record?
     /// Split view's halves as the latest read or input found them; empty with no split view.
-    private var splitView: [SelectedSplitViewHalf]?
+    private(set) var splitView: [SelectedSplitViewHalf]?
     private var sequence = 0
     private(set) var isBusy = false
     /// Whether this request's reads also read hosted web pages. Set per request by `perform`.
@@ -36,11 +36,15 @@ final class AgentModeController {
     /// How long, and how often, a replacement capture is read again for an app taking the screen over.
     var handOverTimeLimit = AgentAppHandOver.timeLimit
     var handOverInterval = AgentAppHandOver.interval
+    /// See `AgentModeController+Paste.swift`.
+    var pasteTiming = PasteTiming()
+    var pasteLabels: @MainActor () throws -> PasteLabels
 
     init(simulatorUDID: String, logger: AxeLogger, owner: any AgentModeInputOwner,
          discoverDisplay: DisplayDiscovery? = nil) {
         self.simulatorUDID = simulatorUDID; self.logger = logger; self.owner = owner
         self.discoverDisplay = discoverDisplay ?? Self.liveDiscovery(simulatorUDID: simulatorUDID, logger: logger)
+        pasteLabels = { try PasteText.labels(simulatorUDID: simulatorUDID) }
     }
 
     func invalidate() { record = nil }
@@ -127,7 +131,11 @@ final class AgentModeController {
     /// read instead of a new one; the keyboard guard still reads the field before every key.
     func performReserved(_ request: SelectedHIDRequest,
                                  focusPlan: AgentFocusAndTypePlan? = nil, retryDepth: Int = 0,
-                                 preread: Record? = nil) async -> SelectedHIDResponse {
+                                 preread: Record? = nil,
+                                 tapFocus: AgentTapFocus? = nil) async -> SelectedHIDResponse {
+        if request.agent?.paste == true {
+            return await performPaste(request)
+        }
         if request.agent?.namesWebControl == true {
             return await performWebReserved(request)
         }
@@ -164,7 +172,7 @@ final class AgentModeController {
                referenceTap || Self.admitsOnOwnedTree(mode.kind) || Self.admitsCoordinatesOnOwnedTree(mode) {
                 try requireRequestedDisplay(request, matches: referenceRecord.context)
                 let tapAdmission = referenceTap ? try AgentReferenceTapAdmission(published: referenceRecord.snapshot,
-                    context: referenceRecord.context, pid: pid, mode: mode) : nil
+                    context: referenceRecord.context, pid: pid, mode: mode, focus: tapFocus) : nil
                 let native: SelectedHIDRequest
                 if let tapAdmission {
                     native = try tapAdmission.request(requestID: request.requestID)
@@ -495,6 +503,7 @@ final class AgentModeController {
               let snapshot = try? AgentModeSnapshot(roots: roots,
                   nativeIdentityMetadata: fresh.ax?.nativeIdentityMetadata, context: freshContext,
                   web: Self.webControls(fresh)) else { return nil }
+        if let measured = fresh.splitView { splitView = measured }
         return store(snapshot, context: freshContext, pid: freshPID)
     }
 
@@ -669,7 +678,7 @@ final class AgentModeController {
         }
     }
 
-    private var now: Double { owner.currentTime }
+    var now: Double { owner.currentTime }
 
     func store(_ snapshot: AgentModeSnapshot, context: SelectedHIDContext, pid: Int32) -> Record {
         sequence += 1
@@ -775,7 +784,7 @@ final class AgentModeController {
     }
 
     /// The capture with split view's two halves, as the latest read or input found them.
-    private func placed(_ capture: AgentModeCapture?, after native: SelectedHIDResponse?) -> AgentModeCapture? {
+    func placed(_ capture: AgentModeCapture?, after native: SelectedHIDResponse?) -> AgentModeCapture? {
         if let measured = native?.splitView { splitView = measured }
         guard var capture else { return nil }
         capture.splitView = AgentModeSplitView(splitView)
