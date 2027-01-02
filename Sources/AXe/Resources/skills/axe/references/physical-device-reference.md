@@ -39,6 +39,7 @@ axe tap --udid "$DEVICE_UDID" --semantic-press --id "$CHECKBOX_ID"
 - The tree is the app's accessibility elements only, and only those on screen: no scroll views or groups (20 elements where a simulator lists 316). A container's ID names nothing. `gesture scroll-up --inside-id` takes one of those elements, or `--inside-label "<App name>"` for the app's whole area.
 - `slider --id <id> --value <0-100>` drags the knob with one held finger and reads the value back after each move; it takes 8 to 15 s (about 25 s with `--agent`) and lands within 0.5 % of the range, or within 1.5 points of finger travel on a short slider where that is more (2.5 % on a slider 60 points long).
 - `type`: focus the field first. Up to 256 UTF-8 bytes per command, US key layout; other characters fail with `invalidArguments`.
+- iPad in landscape: `gesture swipe-from-bottom-edge` does not go home; use `button home`.
 - Standalone `touch` needs both `--down` and `--up`. A batch can hold a contact across steps and releases it on exit.
 - Lock button needs `--allow-lock`, and a person to unlock the device again. A batch refuses input after its own lock step and re-checks the lock after a quiet gap of 25 s or more.
 - CoreDevice reports a device without a passcode as unlocked.

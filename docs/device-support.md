@@ -100,6 +100,7 @@ On an iPad an app is a window that can be anywhere on screen, and it reports its
 - The lock button needs `--allow-lock`, and a person must unlock the device again.
 - If a modal alert blocks the accessibility tree, close it on the device and read again.
 - `type` sends up to 256 UTF-8 bytes per command with the US key layout; focus the field on the device first.
+- On an iPad in landscape `gesture swipe-from-bottom-edge` does not go home (iPad Pro, iPadOS 27.2.1, last checked 4 December 2026); `button home` does. A top-edge pull opens Notification Centre there as expected.
 
 ## Device test suite
 
