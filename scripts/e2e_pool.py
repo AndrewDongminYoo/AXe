@@ -1035,8 +1035,7 @@ def exact_taps(t):
     for point in points:
         t.data('tap', '-x', str(point[0]), '-y', str(point[1]))
         location = tap_location(t.tree())
-        high = location == (point[0], point[1] - 1) and t.result('displays')['activeScreen'].get('rotation') == 0
-        expect(location == point, f'tap at {point} landed at {location}' + (', one point high at rotation 0' if high else ''))
+        expect(location == point, f'tap at {point} landed at {location}')
     return f'{len(points)} taps exact in a {width:g}x{height:g} point screen'
 
 

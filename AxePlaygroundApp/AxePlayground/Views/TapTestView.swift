@@ -18,7 +18,7 @@ struct TapTestView: View {
                 // Interactive tap area
                 Color.clear
                     .contentShape(Rectangle())
-                    .onTapGesture { location in
+                    .onTapGesture(coordinateSpace: .global) { location in
                         addTapIndicator(at: location, in: geometry)
                     }
                     .accessibilityIdentifier("tap-test-area")
@@ -96,13 +96,14 @@ struct TapTestView: View {
         .accessibilityIdentifier("tap-test-screen")
     }
     
-    private func addTapIndicator(at point: CGPoint, in geometry: GeometryProxy) {
-        // Convert view coordinates to screen coordinates
+    /// `location` is the tap in the window's coordinates, as UIKit has it and as AXe was given it.
+    /// A local point plus this area's global frame is not the same thing: on the iPhone Duo's inner
+    /// screen at rotation 0 SwiftUI rounds the two differently and the sum is half a pixel short, which
+    /// a whole-number readout then shows as one point high.
+    private func addTapIndicator(at location: CGPoint, in geometry: GeometryProxy) {
         let globalFrame = geometry.frame(in: .global)
-        let screenPoint = CGPoint(
-            x: point.x + globalFrame.minX,
-            y: point.y + globalFrame.minY
-        )
+        let point = CGPoint(x: location.x - globalFrame.minX, y: location.y - globalFrame.minY)
+        let screenPoint = CGPoint(x: location.x.rounded(), y: location.y.rounded())
         
         // Offset position slightly to avoid perfect overlap
         let offsetX = point.x + CGFloat.random(in: -5...5)

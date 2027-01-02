@@ -29,11 +29,7 @@ FUNDAMENTALS = 'fundamentals'
 
 # Failures already tracked, so a run that shows only these still passes: (target, check text, error text) ->
 # why. All three must match, so a different failure of the same check is still a failure.
-KNOWN = {
-    ('duo', 'coordinate taps land exactly', 'one point high'):
-        'On the iPhone Duo simulator (iOS 27.3) with the inner screen at rotation 0, the app records every tap '
-        'one point above where it was sent; exact at 90, 180 and 270. v2.2.0 does the same. Cause not established.',
-}
+KNOWN = {}
 PASTEBOARD = threading.Lock()
 
 
