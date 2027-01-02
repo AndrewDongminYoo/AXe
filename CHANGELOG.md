@@ -9,34 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Signing for cloud agents
 
-A coding agent on a cloud Mac can now build your app for the phone in your hand, not only install a build you made at home. A cloud Mac has none of your certificates, so until now its device builds could not be signed. Sign in to Apple once and AXe gets the App Store Connect key that signing needs. When your agent needs it, you are asked on your phone or your Mac, and one tap hands it over; Xcode on the agent's Mac creates what it needs to sign by itself.
+A coding agent on a cloud Mac can now build your app for the phone in your hand, not only install a build you made at home. A cloud Mac has none of your certificates, so until now a device build made there could not be signed. Sign in to Apple once, in AXe Mirror or AXe for Mac, and AXe has what signing needs. When your agent needs it, you are asked on your phone or your Mac, and one tap lets the build go ahead.
 
-- **Sign in, and the key is made for you.** In AXe for Mac and AXe Mirror you sign in on Apple's own page and the app has Apple make the key. No trip to App Store Connect, nothing to download or type in. A key you made yourself can still be added by hand.
-- **Revoke from the same place.** Revoke switches the key off at Apple, so it stops working everywhere it was sent.
-- **Set up once.** The key stays in your Keychain.
-- **In the app and the command line.** AXe for Mac has it in Settings, under Signing; `axe signing` does the same from a terminal.
-- **Your agent asks, you allow.** When an agent on a cloud Mac needs to sign, AXe Mirror on your iPhone or iPad, or AXe for Mac, asks whether that Mac may have your key and says what it is for. Allow it and the build goes ahead, with nothing to upload or paste. You are asked once for each cloud Mac, not for each build.
-- **No team ID to look up.** AXe reads your team from Apple with the key and adds it to the build, so an agent never has to ask you for it.
-- **Nothing is handed over unasked.** A Mac you trust can be set to Allow Without Asking; every other Mac asks each time it needs the key, and you can take the key back from any of them.
-- **From your phone, with no Mac of your own.** AXe Mirror keeps the key, so a cloud Mac can sign builds for the iPhone in your hand. With the Developer VPN on, your phone tells you a question is waiting even while the app is closed.
-- **Clear when something is too old.** A Mac whose AXe cannot sign yet, or an app that cannot be asked for the key, is named with what Signing requires and what to update, to you in the app and to your agent on the Mac.
-- **Works on a Mac without AXe too.** Hand your agent a payload instead: it carries its own instructions.
-- **Or once for every agent.** Where your agent product saves a machine's set-up, store the payload there as a secret and each new agent can sign from its first minute.
+Your agent asks before a device build, and the AXe skill tells it when:
 
-See [Signing on a Mac with none of your certificates](README.md#signing-on-a-mac-with-none-of-your-certificates) and [A cloud Mac that starts ready](README.md#a-cloud-mac-that-starts-ready).
+```bash
+axe signing request --note "Install Notes on your iPhone"     # you are asked; Allow lets this Mac sign
+xcodebuild -project App.xcodeproj -scheme App -destination "id=$DEVICE_UDID" \
+  $(axe signing xcodebuild-flags) build                       # a signed build, your team included
+```
+
+- **Sign in, and the rest is done for you.** AXe has Apple make the signing key and finds your team. No trip to App Store Connect, and nothing to download, paste or look up.
+- **Your agent asks, you allow.** AXe Mirror or AXe for Mac asks whether that Mac may sign with your key, and says what for. You are asked once for each cloud Mac, not for each build.
+- **You stay in charge of the key.** Nothing is handed over unasked, and Revoke switches the key off at Apple, so it stops working everywhere it was sent.
+- **Works from your phone alone.** AXe Mirror keeps the key, so you need no Mac of your own.
+- **Fits how your agent runs.** Where your agent product saves a machine's set-up, every new cloud Mac can sign from its first minute. A key you made yourself can still be added by hand.
+
+It comes with `axe` and with AXe for Mac 1.1, and on an iPhone or iPad needs AXe Mirror 1.3.1. See [Signing on a Mac with none of your certificates](README.md#signing-on-a-mac-with-none-of-your-certificates) and [A cloud Mac that starts ready](README.md#a-cloud-mac-that-starts-ready).
 
 ### Added
 
-- `axe wait` waits until an accessibility element appears or disappears, and sends no input: `axe wait --id LoadingSpinner --state absent --timeout 10 --udid <UDID>`. It takes the selectors of `tap` (`--id`, `--label` or `--value`, with `--element-type`), works on simulators and physical devices, fails with `timeout` when the time runs out, and with `--agent` returns the settled screen as a capture ([#119](https://github.com/cameroncooke/AXe/pull/119) by [@AndrewDongminYoo](https://github.com/AndrewDongminYoo)). See [Reading the UI](README.md#reading-the-ui).
-- `axe type --paste` puts text that no keyboard layout can type, such as Korean, Japanese or emoji, into the focused field of a simulator: `axe type '안녕하세요 👋' --paste --udid <UDID>`. It pastes from the field's own edit menu, so iOS does not ask for permission, and it replaces the clipboard ([#115](https://github.com/cameroncooke/AXe/issues/115)). See [Taps, typing and keys](README.md#taps-typing-and-keys).
+- `axe wait` waits until an element appears or disappears, and sends no input: `axe wait --id LoadingSpinner --state absent --timeout 10 --udid <UDID>`. It takes the selectors of `tap`, works on simulators and physical devices, fails with `timeout` when the time runs out, and with `--agent` returns the settled screen ([#119](https://github.com/cameroncooke/AXe/pull/119) by [@AndrewDongminYoo](https://github.com/AndrewDongminYoo)). See [Reading the UI](README.md#reading-the-ui).
+- `axe type --paste` puts text that no keyboard layout can type, such as Korean, Japanese or emoji, into the focused field of a simulator: `axe type '안녕하세요 👋' --paste --udid <UDID>`. iOS does not ask for permission, and the clipboard is replaced ([#115](https://github.com/cameroncooke/AXe/issues/115)). See [Taps, typing and keys](README.md#taps-typing-and-keys).
 
 ### Fixed
 
-- Keys now work with Full Keyboard Access on Xcode 27 simulators: Tab, the arrows, Space and chords such as Shift+Tab move the focus ring and activate controls again. After you turn the setting on, allow about 15 seconds before the first key, because the simulator saves the setting late ([#121](https://github.com/cameroncooke/AXe/issues/121)).
+- Keys work again with Full Keyboard Access on Xcode 27 simulators: Tab, the arrows, Space and chords such as Shift+Tab move the focus ring and activate controls. Allow about 15 seconds after turning the setting on before the first key ([#121](https://github.com/cameroncooke/AXe/issues/121)).
 - Keys and remote buttons reach Apple TV simulators again. `axe key` and `axe button` had stopped working there in v2.3.0 ([#120](https://github.com/cameroncooke/AXe/pull/120) by [@NachoSoto](https://github.com/NachoSoto)).
-- **Developer VPN: a device whose pairing with Xcode was lost is offered pairing again.** Deleting AXe Mirror and installing it again could leave the device and the Mac unpaired while the Mac went on waiting for Xcode to connect. The Mac now notices and lists itself in the device's Settings to pair with.
-- **Developer VPN: one tap moves it to another Mac.** With the VPN on for one Mac, another Mac's screen said Off and made you disconnect from the first by hand before connecting. It now says which Mac the VPN is on for and offers Switch VPN.
-- **Developer VPN: Xcode connects again after AXe Mirror updates itself from Builds.** The VPN came back on after the update but Xcode never connected until the VPN was turned off and on by hand.
+- Developer VPN: a device that lost its pairing with Xcode, as happens when AXe Mirror is deleted and installed again, is offered pairing again. The Mac used to go on waiting for Xcode to connect.
+- Developer VPN: with the VPN on for one Mac, another Mac's screen says which Mac it is on for and offers Switch VPN. It used to say Off and leave you to disconnect from the first by hand.
+- Developer VPN: Xcode connects again after AXe Mirror updates itself from Builds, with no need to turn the VPN off and on.
 
 ## [v2.4.0] - 2026-12-27
 
