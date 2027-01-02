@@ -236,7 +236,7 @@ def batch(t):
     t.wait_taps(before + 2)
 
 
-@check('agent taps the counter through the TypeSafe stand-in', 'agent', NEWEST, 'commands')
+@check('agent taps the counter through the TypeSafe stand-in', 'agent', NEWEST, ('commands', 'split-left'))
 def agent(t):
     before = t.taps()
     done = t.axe('agent', 'Tap the Tap counter once', '--base-url', t.stub_url, '--max-steps', '4', '--json',
