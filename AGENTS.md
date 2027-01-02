@@ -41,6 +41,9 @@ When reading issues:
 - `scripts/release.sh --help` prints the current version and what each bump would give. With no argument the script proposes a minor bump; pass `major`, `minor`, `patch` or an explicit version such as `2.1.0`. `--dry-run` previews without changing anything.
 - The script must be run on `main` with a clean working tree. It asks for confirmation, renames the changelog's `[Unreleased]` heading to the new version and creates the release; the Release workflow then builds, signs and packages. Read the script before the first time you run it.
 - Run it only when the owner asks for a release. `make release-check` comes first.
+- Before every run of the release script, rewrite the release's notes with the owner's `changelog-updater` skill (`~/.claude/commands/changelog-updater.md`; read the file when it is not in the skill list). Run it wholesale: over every commit since the last release tag and over the whole `[Unreleased]` section, not only the entries added since the last look. The entries written as each change landed are raw material, not release notes. A patch release that reuses the previous notes is the one exception.
+- A significant feature gets a section of its own above `Added`, as the skill describes: a heading that names it, a short paragraph on what it is and why you would want it, a short example or first step, at most five benefit bullets, and a link to its documentation. Everything fixed or polished while a new feature was built belongs to that section, not to `Changed` or `Fixed`.
+- Show the owner the rewritten section, pasted into the reply, before running the script. The GitHub release's notes, the website's changelog and AXe for Mac's update window are all made from it.
 
 ## Performance
 - An ordinary simulator interaction must be as fast as in the current release (the latest release tag). This applies to every input route, including selected and agent modes.
@@ -75,6 +78,8 @@ Use these sections under `## [Unreleased]`:
 - Before adding entries, read the full `[Unreleased]` section to see which subsections already exist
 - New entries ALWAYS go under `## [Unreleased]` section
 - Append to existing subsections (e.g., `### Fixed`), do not create duplicates
+- These entries are a running record. Before a release the whole section is rewritten with the `changelog-updater` skill (see Releasing)
+
 #### Attribution
 - **Internal changes (from issues)**: `Fixed foo bar ([#123](https://github.com/cameroncooke/AXe/issues/123))`
 - **External contributions**: `Added feature X ([#456](https://github.com/cameroncooke/AXe/pull/456) by [@username](https://github.com/username))`
